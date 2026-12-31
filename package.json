@@ -1,6 +1,6 @@
 {
   "name": "@formulavize/renderer-api-formulavize",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "The renderer contract for formulavize: what a renderer must implement to draw a fiz Dag",
   "keywords": [
     "fiz",
