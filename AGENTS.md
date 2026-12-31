@@ -121,18 +121,67 @@ Conventional commits; they feed release-please, which opens the version-bump PR.
 
 ## Publishing
 
-Manual, as with the other formulavize packages:
+Automated, the same way as the sibling `lezer-fiz`, `lang-fiz` and
+`compiler-frontend-fiz` packages. release-please reads the conventional commits
+on `main` and keeps a release PR open that bumps `package.json`, writes
+`CHANGELOG.md` and, once merged, tags `vX.Y.Z` and cuts a GitHub release. The
+`publish` job in the same workflow (`.github/workflows/release-please.yml`)
+then checks out that tag and runs
+`npm stage publish --access public --provenance`.
+
+That **stages** the version rather than publishing it: it sits in the registry
+unavailable to installs until a maintainer approves it, with 2FA, so every
+release has a human in the loop:
 
 ```sh
-pnpm install && pnpm build && pnpm test
+npm stage list @formulavize/renderer-api-formulavize
+npm stage download <stage-id>   # optional: inspect the tarball
+npm stage approve <stage-id>    # or: npm stage reject <stage-id>
+```
+
+A staged version holds its version number, so a bad stage must be rejected
+before the same version can be staged again.
+
+It is a job in that workflow, not a separate `on: release` workflow, on
+purpose: a release created with `GITHUB_TOKEN` does not trigger other
+workflows, so a `release: published` trigger would never fire for
+release-please's releases.
+
+It authenticates with npm **trusted publishing** (OIDC, `id-token: write`), so
+there is no `NPM_TOKEN` secret. `--provenance` is passed explicitly because
+`npm stage publish` defaults it to false. That needs a trusted publisher on
+npmjs.com for `@formulavize/renderer-api-formulavize`: repository `formulavize/renderer-api-formulavize`, workflow `release-please.yml`, no
+environment, and **"Allow npm publish" left unticked** — the workflow only ever
+runs `npm stage publish`, which is always allowed, and leaving direct publish
+off is what npm recommends. Renaming the workflow file breaks publishing until
+that setting is updated. `npm stage` is recent: it was verified against npm
+11.19 (Node 26.7), and the job relies on the npm bundled with the Node 26 that
+`setup-node` resolves. Provenance also requires `repository.url` in
+`package.json` to keep matching the repository.
+
+A manual fallback, from the tagged commit:
+
+```sh
 pnpm publish --access public
 ```
 
-release-please opens the bump PR; the publish itself is a human step. Consumers
-resolve this package **from the registry, not through a workspace link**
-(`link-workspace-packages` is off in the monorepo overlay), so local edits here
-are invisible to the editor and the renderer packages until a publish — or
-until a consumer points at `workspace:*` on purpose for local verification.
+release-please runs from a manifest config: `release-please-config.json`
+holds the settings and `.release-please-manifest.json` the current version,
+which each release PR bumps along with `package.json`. Do not edit either
+version by hand. `include-component-in-tag` is `false` so tags stay plain
+`vX.Y.Z`, like `v1.0.0`; manifest mode otherwise defaults to
+`renderer-api-formulavize-vX.Y.Z`, which would not match the existing tag. No
+`bootstrap-sha` is needed: `v1.0.0` was itself cut by release-please, so the
+first release PR starts from that tag.
+
+`prepack` is `run-s build test`, so packing or publishing rebuilds and retests
+first — a stale `dist/` cannot be published by accident.
+
+Consumers resolve this package **from the registry, not through a workspace
+link** (`link-workspace-packages` is off in the monorepo overlay), so local
+edits here are invisible to the editor and the renderer packages until a
+publish — or until a consumer points at `workspace:*` on purpose for local
+verification.
 
 **This package publishes before its consumers.** The renderer packages and the
 editor all peer-depend on it, so a release here goes out first.
