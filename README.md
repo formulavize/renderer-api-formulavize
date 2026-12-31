@@ -1,5 +1,7 @@
 # @formulavize/renderer-api-formulavize
 
+[![npm version](https://img.shields.io/npm/v/@formulavize/renderer-api-formulavize)](https://www.npmjs.com/package/@formulavize/renderer-api-formulavize)
+
 The renderer contract for [formulavize](https://github.com/formulavize). It
 defines what a renderer must implement to draw a compiled fiz `Dag`, and the
 registry that resolves which renderer a recipe selected.
